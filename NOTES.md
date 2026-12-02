@@ -2204,3 +2204,4 @@ output equal to C's).
   tensor-gpu and tensor-fork change only their import, so a fourth-number bump.
 - The demos, the README and the package diagram move to 0.1.22.0 and 43 laws (`list_laws.py --check-readme` ok).
   `make check-full` 127/127; `reference/test_published.py` passes on every package.
+- PR #42, CI green, merged as 29a8665 (2026-12-02), tag `v1.12.0`, GitHub release.
