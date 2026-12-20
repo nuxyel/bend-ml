@@ -5,11 +5,12 @@ set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 export BEND_NO_TELEMETRY=1
+BEND=${BEND:-bend}
 fail=0
 for f in "$@"; do
   a=$(cd "$(dirname "$f")" && pwd)/$(basename "$f")
   sed "s|\"FILE\"|\"$a\"|" "$here/show.bend" > "$here/.show_one.bend"
-  bend "$here/.show_one.bend" -o "$T/show" > "$T/build.log" 2>&1 || { echo "build failed"; tail -5 "$T/build.log"; rm -f "$here/.show_one.bend"; exit 1; }
+  "$BEND" "$here/.show_one.bend" -o "$T/show" > "$T/build.log" 2>&1 || { echo "build failed"; tail -5 "$T/build.log"; rm -f "$here/.show_one.bend"; exit 1; }
   rm -f "$here/.show_one.bend"
   "$T/show" +RTS --threads 1 -RTS > "$T/bend.txt"
   python3 -I "$here/canon.py" "$a" > "$T/py.txt"

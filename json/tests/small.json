@@ -1,0 +1,3 @@
+{"a": [1, -2.5e-3, true, false, null, {}, []],
+ "s": "tab\there \"q\" back\\slash é 😀 é ctl\u0001 /\/",
+ "a": {"nested": [[], [{"x": 1E5}]]}, "": ""}

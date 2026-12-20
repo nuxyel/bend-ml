@@ -6,9 +6,10 @@ set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 export BEND_NO_TELEMETRY=1
+BEND=${BEND:-bend}
 (cd "$here" && python3 -I f32.py --gen "$T/nums.json")
 sed "s|\"FILE\"|\"$T/nums.json\"|" "$here/f32.bend" > "$here/.one.bend"
-bend "$here/.one.bend" -o "$T/f32" > "$T/build.log" 2>&1 || { echo "build failed"; tail -5 "$T/build.log"; rm -f "$here/.one.bend"; exit 1; }
+"$BEND" "$here/.one.bend" -o "$T/f32" > "$T/build.log" 2>&1 || { echo "build failed"; tail -5 "$T/build.log"; rm -f "$here/.one.bend"; exit 1; }
 rm -f "$here/.one.bend"
 "$T/f32" +RTS --threads 1 -RTS > "$T/bend.txt"
 python3 -I "$here/f32.py" "$T/nums.json" > "$T/py.txt"
