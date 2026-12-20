@@ -53,7 +53,7 @@ function bars(x0, y0, w, h, title, max, items) {
   const W = 1020, H = 674, bh = 92;
   const P = {
     nat: [40, 226, 236], bpe: [356, 64, 300], ten: [356, 178, 300], aut: [356, 292, 300], arr: [356, 406, 300],
-    brd: [356, 520, 300], gpt: [736, 64, 244], mni: [736, 178, 244], frk: [736, 406, 244], gpu: [736, 520, 244],
+    brd: [356, 520, 300], gpt: [736, 64, 244], mni: [736, 178, 244], frk: [736, 406, 244], gpu: [736, 520, 244], jsn: [40, 520, 236],
   };
   const box = (k, name, sub, marks) => {
     const [x, y, w] = P[k];
@@ -79,6 +79,7 @@ function bars(x0, y0, w, h, title, max, items) {
   b += box("brd", "binary-read", "F32 and BF16 weights into an Array", [["foreign code", C.ora], ["C and JS lanes", C.b00]]);
   b += box("frk", "tensor-fork", "products on shared arrays", [["@unsafe fork", C.ora], ["same bits", C.b00]]);
   b += box("gpu", "tensor-gpu", "products as GPU calls", [["@unsafe fork", C.ora], ["same bits", C.b00]]);
+  b += box("jsn", "json", "a model's config files", [["vs Python json", C.b00]]);
   b += box("gpt", "GPT-2 demo", "same tokens as PyTorch", [["vs tiktoken", C.b00]]);
   b += box("mni", "MNIST demo", "typed training step", [["vs PyTorch", C.b00]]);
   b += T(40, H - 26, "proved by the kernel", { size: 13, fill: C.grn, weight: 700 }) + T(230, H - 26, "tested against a reference", { size: 13, fill: C.b00, weight: 700 }) + T(470, H - 26, "trusted or foreign", { size: 13, fill: C.ora, weight: 700 }) + T(980, H - 26, "arrows: imports", { size: 13, fill: C.b1, anchor: "end" });
