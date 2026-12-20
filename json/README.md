@@ -1,10 +1,10 @@
 # bend-ml-json
 
 A JSON reader (RFC 8259) in Bend 2, for the files a model comes with: `config.json`, `tokenizer.json` and the header
-of a `.safetensors` file. 100% Bend, no foreign code. Not on BendHub yet.
+of a `.safetensors` file. 100% Bend, no foreign code. On BendHub as `bend-ml-json@0.1.0.0`.
 
 ```python
-import ../json/main.bend as J      # bend-ml-json@0.1.0.0/main.bend once published
+import bend-ml-json@0.1.0.0/main.bend as J
 
 J.parse(s)                # a whole document, from the String File.read hands over (UTF-8 decoded to code points)
 J.get(+obj, "vocab_size") # the first field with that key, or JErr
