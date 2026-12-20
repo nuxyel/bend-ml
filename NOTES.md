@@ -2226,3 +2226,4 @@ output equal to C's).
 - **Published** with Bend 2.0.40: `bend-ml-json@0.1.0.0` `0x389d6a9e5b70b55901d6e2c2a9a0f262` (3 files);
   `reference/test_published.py` reads a document through it on the JS and C lanes. Left: the package diagram still
   draws eight packages.
+- PR #43, CI green, merged as 6ffe209 (2026-12-19), tag `v1.13.0`, GitHub release.
