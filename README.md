@@ -12,7 +12,7 @@
 **bend-ml** is machine learning for [Bend 2](https://bend-lang.com). The shape of every tensor lives in its type, so a
 product of mismatched matrices does not compile, and the structural guarantees (a tokenizer that never loses a byte, a
 reverse mode that agrees with the forward mode, a parallel product that covers every row) are laws that Bend's kernel
-checks. Eight packages are on BendHub, and two demos run on them: an MNIST classifier that trains, and GPT-2 small, which
+checks. Nine packages are on BendHub, and two demos run on them: an MNIST classifier that trains, and GPT-2 small, which
 generates the same tokens as PyTorch. The newest release and its notes are [on GitHub](https://github.com/nuxyel/bend-ml/releases/latest).
 
 ## 01 · A shape error is a type error
@@ -42,6 +42,7 @@ only compiles with a proof that the number of elements does not change, even whe
 | [`bend-ml-binary-read`](binary-read) | 0.2.0.1 | F32 and BF16 weights read from a file straight into an `Array<F32>`, at offsets past 4 GiB; foreign code (C and JavaScript), kept out of the packages with laws | none: an effect, tested on both lanes |
 | [`bend-ml-tensor-fork`](tensor-fork) | 0.1.7.3 | tensor-array's six products with the parallel blocks sharing A, B and C (`Array.fork`, `@unsafe` in Base) instead of copying them: an MNIST epoch 12.0 → 6.2 s on one thread, 4.4 → 3.0 s on 16; `par1`..`par4`, any kernel over blocks of shared arrays; `softmax_ce` with the rows in blocks, 2.9x the one-thread tensor-array on 16 threads for wide rows, slower on small matrices; since 0.1.7.0 (Bend 2.0.40) its products' cells read with `Array.get_unchecked`, 8.7% fewer instructions | none: the same bits as tensor-array, tested on 14,835 products and 11 cross-entropy cases; kept out of the packages with laws |
 | [`bend-ml-tensor-gpu`](tensor-gpu) | 0.1.5.4 | tensor-array's six products as one `!` call each, so they run on the GPU (`Array.fork`, `@unsafe` in Base); at SmolLM2-135M's sizes 1.6-2.8x faster than tensor-fork on 16 threads, 512 x 4096 x 512 4.5x; `run1`..`run4`, bangs over any leaf code written in plain Bend; uniform and Gaussian fills of a counter (`fill_gauss`, `gauss_mat`, and `_at` forms for a slice), made on the device | none: the same bits as tensor-array on the GPU and the CPU, tested on 2,967 products; the fills' words the same on every lane and in a NumPy twin; kept out of the packages with laws |
+| [`bend-ml-json`](json) | 0.1.0.0 | a JSON reader (RFC 8259) for the files a model comes with: `config.json`, `tokenizer.json`, a safetensors header; numbers kept as text, `f32` correctly rounded on the exact path | none: byte for byte with Python's `json` on the six SmolLM2 models' files, and `f32` against an exact rational rounding on 2,038 numbers |
 
 ```python
 import bend-ml-tensor-array@0.1.22.0/main.bend as TA
@@ -142,6 +143,7 @@ sums changed on purpose):
 | v1.10.2 | the README's figures on Bend 2.0.40: the release history, GPT-2 against the reference systems and MNIST redrawn with v1.10.0's numbers of 2026-11-07 (the thread curve stays v1.8.0's); the package diagram at 34 laws | no package or code change; for GPT-2, PyTorch 5.8x ahead on one thread and 8.8x on 16 |
 | v1.11.0 | `tensor-array` 0.1.21.0: `Mat.reshape` with the law `reshape_len` (by @adeerkhan, #36), and six laws about `U32` and Base's `Array` tree (`pow_shr`, `pow_mask`, `pow_lt`, `pow_sub`, `new_apart`, `apart_set`, #26); `tensor-gpu` 0.1.5.3 and `tensor-fork` 0.1.7.2 on it | the products' code and bits unchanged; 41 laws |
 | v1.12.0 | `tensor-array` 0.1.22.0: the laws `get_go_returns_array` and `get_returns_array`, a read hands back the array it read (by @adeerkhan, #38 and #39); `tensor-gpu` 0.1.5.4 and `tensor-fork` 0.1.7.3 on it | the products' code and bits unchanged; 43 laws |
+| v1.13.0 | the new `bend-ml-json` 0.1.0.0: a JSON reader for a model's config, tokenizer and safetensors header, and `f32`, a number's F32 correctly rounded on the exact path | byte for byte with Python's `json` on the six SmolLM2 models' files; llama.bend prepares a model with it and no Python |
 
 Versions are numbered as in [`docs/VERSIONING.md`](docs/VERSIONING.md); each release has its notes on GitHub.
 
