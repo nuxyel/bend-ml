@@ -49,7 +49,7 @@ def main():
     run("scripts/check_rts.py --self-test", [PY, "scripts/check_rts.py", "--self-test"])
     run("runtime options inside +RTS ... -RTS (scripts/check_rts.py)", [PY, "scripts/check_rts.py"])
     # 1. proofs: checker and audited kernel, in each package
-    for pkg in ["nat-lemmas", "bpe", "tensor", "tensor-array", "autograd"]:
+    for pkg in ["nat-lemmas", "bpe", "tensor", "tensor-array", "autograd", "json"]:
         f = f"{pkg}/main.bend"
         run(f"{f}: ALL PROOFS CHECK", [BEND, f], lambda o, c: "ALL PROOFS CHECK" in o and "FAIL" not in o)
         run(f"{f} --verdict (kernel em Lean)", [BEND, f, "--verdict"], lambda o, c: o.strip().endswith("ALL PROOFS CHECK"))
@@ -248,6 +248,9 @@ def main():
     run("tensor vs PyTorch", [PY, "reference/test_tensor.py"])
     run("tensor-array vs PyTorch", [PY, "reference/test_tensor_array.py"])
     run("tensor-gpu's random fills vs a NumPy float32 twin, word for word", [PY, "reference/test_rng.py"])
+    run("json: a document of escapes, surrogates, empty containers and a repeated key, byte for byte with Python's json",
+        ["json/tests/run.sh", "json/tests/small.json"], extra_env={"BEND": BEND})
+    run("json: f32 on 2,000 random numbers, the edges and any SmolLM2 config at hand, against an exact rational rounding", ["json/tests/f32.sh"], extra_env={"BEND": BEND})
     run("runtime batch size (examples/runtime_batch.bend) vs NumPy", [PY, "reference/test_runtime_batch.py"])
     run("autograd vs PyTorch (gradient checking)", [PY, "reference/test_autograd.py"])
     cases = "80" if FULL else "30"
