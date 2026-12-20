@@ -467,3 +467,167 @@ def nat(j: Json) -> NatR:
     case JNum{SNil{}}: NatR{0n, False{}}
     case JNum{t}: nat_go(t, 0n, True{})
     case other: NatR{0n, False{}}
+
+# ---- a number as F32, correctly rounded where that can be done exactly ----
+#
+# The text is read as m · 10^e. When m < 2^24 and |e| <= 10, both m and 10^|e| are exact in F32, so one IEEE
+# multiplication or division rounds the result correctly (Clinger's fast path); trailing zeros of m move into e first,
+# and a positive e moves back into m while m stays under 2^24. Anything else (a longer mantissa, a bigger exponent)
+# gives ok False rather than a nearby number: Bend's Nat stops at 2^48 - 1, so the exact long way is not taken here.
+# Every float in the SmolLM2 configs is on the fast path.
+
+type F32R is Data:
+  F32R{x: F32, ok: Bool}
+
+type Ph is Data:
+  PhStart{}
+  PhInt{}
+  PhFrac{}
+  PhESign{}
+  PhExp{}
+
+# the scan's state: sign, the digits so far as m, how many of them follow the point, the exponent's sign and value,
+# whether a digit was seen, whether the text broke the grammar or the limits
+type NS is Data:
+  NS{neg: Bool, m: Nat, frac: Nat, ph: Ph, eneg: Bool, ex: Nat, any: Bool, bad: Bool}
+
+def ns_bad(st: NS) -> NS:
+  match st:
+    case NS{neg, m, frac, ph, eneg, ex, any, bad}: NS{neg, m, frac, ph, eneg, ex, any, True{}}
+
+# 10 · 2^24: a mantissa past it can no longer be on the fast path, and stops growing
+def m_cap() -> Nat:
+  167772160n
+
+# one more digit, unless the number is already past its cap (then it is off the path and stops growing, so it never
+# reaches Nat's limit)
+def grow(past: Bool, +n: Nat, +d: Nat) -> Nat:
+  match past:
+    case True{}: n
+    case False{}: Nat.add(Nat.mul(n, 10n), d)
+
+def digit(+d: Nat, st: NS) -> NS:
+  match st:
+    case NS{neg, +m, +frac, PhStart{}, eneg, ex, any, bad}: NS{neg, d, frac, PhInt{}, eneg, ex, True{}, bad}
+    case NS{neg, +m, +frac, PhInt{}, eneg, ex, any, +bad}:
+      NS{neg, grow(Nat.is_lt(m_cap(), m), m, d), frac, PhInt{}, eneg, ex, True{}, Bool.or(bad, Nat.is_lt(m_cap(), m))}
+    case NS{neg, +m, +frac, PhFrac{}, eneg, ex, any, +bad}:
+      NS{neg, grow(Nat.is_lt(m_cap(), m), m, d), Nat.add(frac, 1n), PhFrac{}, eneg, ex, True{}, Bool.or(bad, Nat.is_lt(m_cap(), m))}
+    case NS{neg, m, frac, PhESign{}, eneg, ex, any, bad}: NS{neg, m, frac, PhExp{}, eneg, d, any, bad}
+    case NS{neg, m, frac, PhExp{}, eneg, +ex, any, +bad}:
+      NS{neg, m, frac, PhExp{}, eneg, grow(Nat.is_lt(99n, ex), ex, d), any, Bool.or(bad, Nat.is_lt(99n, ex))}
+
+def point(st: NS) -> NS:
+  match st:
+    case NS{neg, m, frac, PhInt{}, eneg, ex, any, bad}: NS{neg, m, frac, PhFrac{}, eneg, ex, any, bad}
+    case other: ns_bad(other)
+
+def expo(st: NS) -> NS:
+  match st:
+    case NS{neg, m, frac, PhInt{}, eneg, ex, True{}, bad}: NS{neg, m, frac, PhESign{}, eneg, ex, True{}, bad}
+    case NS{neg, m, frac, PhFrac{}, eneg, ex, True{}, bad}: NS{neg, m, frac, PhESign{}, eneg, ex, True{}, bad}
+    case other: ns_bad(other)
+
+def minus(st: NS) -> NS:
+  match st:
+    case NS{neg, m, frac, PhStart{}, eneg, ex, False{}, bad}: NS{True{}, m, frac, PhStart{}, eneg, ex, False{}, bad}
+    case NS{neg, m, frac, PhESign{}, eneg, ex, any, bad}: NS{neg, m, frac, PhExp{}, True{}, ex, any, bad}
+    case other: ns_bad(other)
+
+def plus(st: NS) -> NS:
+  match st:
+    case NS{neg, m, frac, PhESign{}, eneg, ex, any, bad}: NS{neg, m, frac, PhExp{}, eneg, ex, any, bad}
+    case other: ns_bad(other)
+
+def nstep_p(pt: Bool, e: Bool, mi: Bool, pl: Bool, st: NS) -> NS:
+  match pt e mi pl:
+    case True{} e mi pl: point(st)
+    case False{} True{} mi pl: expo(st)
+    case False{} False{} True{} pl: minus(st)
+    case False{} False{} False{} True{}: plus(st)
+    case False{} False{} False{} False{}: ns_bad(st)
+
+def nstep_d(d: Bool, +c: U32, st: NS) -> NS:
+  match d:
+    case True{}: digit(U32.to_nat((c - 48 : U32)), st)
+    case False{}: nstep_p(U32.is_eq(c, 46), Bool.or(U32.is_eq(c, 101), U32.is_eq(c, 69)), U32.is_eq(c, 45), U32.is_eq(c, 43), st)
+
+def nscan(s: String, st: NS) -> NS:
+  match s:
+    case SNil{}: st
+    case SCon{Chr{+c}, t}: nscan(t, nstep_d(is_digit(c), c, st))
+
+# 10^k in F32, exact for k <= 10
+def p10(k: Nat) -> F32:
+  match k:
+    case 0n: 1.0
+    case 1n+j: (p10(j) * 10.0 : F32)
+
+# m · 10^pe / 10^ne, with pe or ne zero
+type ME is Data:
+  ME{m: Nat, pe: Nat, ne: Nat}
+
+# m ends in a zero and there is a division left to cancel it against
+def z10(+m: Nat, +ne: Nat) -> Bool:
+  Bool.and(Bool.and(Nat.is_lt(0n, m), Nat.is_eq(Nat.mod(m, 10n), 0n)), Nat.is_lt(0n, ne))
+
+# trailing zeros of m cancelled against 10^ne, at most `fuel` of them
+def strip(fuel: Nat, z: Bool, +m: Nat, +pe: Nat, +ne: Nat) -> ME:
+  match fuel z:
+    case 0n z: ME{m, pe, ne}
+    case 1n+f False{}: ME{m, pe, ne}
+    case 1n+f True{}:
+      +q = Nat.div(m, 10n)
+      +n = Nat.sub(ne, 1n)
+      strip(f, z10(q, n), q, pe, n)
+
+# a positive exponent folded into m while m stays under 2^24
+def m_fits(+m: Nat, +pe: Nat) -> Bool:
+  Bool.and(Nat.is_lt(0n, pe), Nat.is_lt(Nat.mul(m, 10n), 16777216n))
+
+def fold(fuel: Nat, b: Bool, +m: Nat, +pe: Nat, +ne: Nat) -> ME:
+  match fuel b:
+    case 0n b: ME{m, pe, ne}
+    case 1n+f False{}: ME{m, pe, ne}
+    case 1n+f True{}:
+      +q = Nat.mul(m, 10n)
+      +n = Nat.sub(pe, 1n)
+      fold(f, m_fits(q, n), q, n, ne)
+
+def me_pos(ge: Bool, +m: Nat, +ex: Nat, +frac: Nat) -> ME:
+  match ge:
+    case True{}: fold(12n, m_fits(m, Nat.sub(ex, frac)), m, Nat.sub(ex, frac), 0n)
+    case False{}: strip(12n, z10(m, Nat.sub(frac, ex)), m, 0n, Nat.sub(frac, ex))
+
+def me_of(+m: Nat, +ex: Nat, eneg: Bool, +frac: Nat) -> ME:
+  match eneg:
+    case True{}: strip(12n, z10(m, Nat.add(ex, frac)), m, 0n, Nat.add(ex, frac))
+    case False{}: me_pos(Nat.is_le(frac, ex), m, ex, frac)
+
+def sgn(neg: Bool, x: F32) -> F32:
+  match neg:
+    case True{}: F32.neg(x)
+    case False{}: x
+
+def fast2(ok: Bool, neg: Bool, +m: Nat, +pe: Nat, +ne: Nat) -> F32R:
+  match ok:
+    case True{}: F32R{sgn(neg, ((U32.to_f32(U32.from_nat(m)) * p10(pe) : F32) / p10(ne) : F32)), True{}}
+    case False{}: F32R{0.0, False{}}
+
+def fast(neg: Bool, r: ME) -> F32R:
+  match r:
+    case ME{+m, +pe, +ne}:
+      fast2(Bool.and(Nat.is_lt(m, 16777216n), Bool.and(Nat.is_le(pe, 10n), Nat.is_le(ne, 10n))), neg, m, pe, ne)
+
+def ns_fin(st: NS) -> F32R:
+  match st:
+    case NS{neg, +m, +frac, PhInt{}, eneg, +ex, True{}, False{}}: fast(neg, me_of(m, ex, eneg, frac))
+    case NS{neg, +m, +frac, PhFrac{}, eneg, +ex, True{}, False{}}: fast(neg, me_of(m, ex, eneg, frac))
+    case NS{neg, +m, +frac, PhExp{}, eneg, +ex, True{}, False{}}: fast(neg, me_of(m, ex, eneg, frac))
+    case other: F32R{0.0, False{}}
+
+# a number's F32, correctly rounded, or ok False (see above)
+def f32(j: Json) -> F32R:
+  match j:
+    case JNum{t}: ns_fin(nscan(t, NS{False{}, 0n, 0n, PhStart{}, False{}, 0n, False{}, False{}}))
+    case other: F32R{0.0, False{}}
