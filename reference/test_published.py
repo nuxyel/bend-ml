@@ -278,8 +278,43 @@ def check_gpu():
     return ok
 
 
+# bend-ml-json has no laws: a small document read back to its canonical text, a field and a number's F32 bits, on the JS
+# and the C lane
+JSON = """import Base
+import {js}/main.bend as J
+
+def bits(r: J.F32R) -> String:
+  match r:
+    case J.F32R{{x, True{{}}}}: U32.show(F32.bits(x))
+    case J.F32R{{x, False{{}}}}: "no"
+
+def main() -> IO(Unit):
+  do IO<Unit>:
+    +d : J.Json = J.parse("{{\\"a\\": [1, 1e-05, \\"\\\\u00e9\\"], \\"b\\": null}}")
+    IO.print(J.show(d))
+    IO.print(bits(J.f32(J.at(J.get(d, "a"), 1n))))
+"""
+
+
+def check_json():
+    js = f"bend-ml-json@{VERS['bend-ml-json']}"
+    with tempfile.TemporaryDirectory() as d:
+        f = os.path.join(d, "json.bend")
+        open(f, "w").write(JSON.format(js=js))
+        a = subprocess.run([BEND, f], capture_output=True, text=True, env=ENV, cwd=d)
+        cc = subprocess.run([BEND, f, "-o", os.path.join(d, "json")], capture_output=True, text=True, env=ENV, cwd=d)
+        c = subprocess.run([os.path.join(d, "json")], capture_output=True, text=True, cwd=d) if cc.returncode == 0 else cc
+    want = '{"a":[1,1e-05,"\u00e9"],"b":null}\n925353388'  # the escape read as \u00e9 and shown as it is; 1e-05's F32 bits
+    outs = [a.stdout.strip(), c.stdout.strip()]
+    ok = outs == [want] * 2
+    print(("ok   " if ok else "ERROR ") + f"published {js.replace('bend-ml-', '')} on the JS and C lanes")
+    if not ok:
+        print(outs, (a.stderr + c.stderr)[:800])
+    return ok
+
+
 def main():
-    missing = [p for p in NEED + ["bend-ml-binary-read", "bend-ml-tensor-fork", "bend-ml-tensor-gpu"] if p not in VERS]
+    missing = [p for p in NEED + ["bend-ml-binary-read", "bend-ml-tensor-fork", "bend-ml-tensor-gpu", "bend-ml-json"] if p not in VERS]
     if missing:
         sys.exit(f"ERROR: version missing from the README table: {missing}")
     src = PROGRAM.format(nl=f"bend-ml-nat-lemmas@{VERS['bend-ml-nat-lemmas']}",
@@ -299,6 +334,7 @@ def main():
     ok = check_read() and ok
     ok = check_fork() and ok
     ok = check_gpu() and ok
+    ok = check_json() and ok
     sys.exit(0 if ok else 1)
 
 
