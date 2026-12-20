@@ -2204,3 +2204,25 @@ output equal to C's).
   tensor-gpu and tensor-fork change only their import, so a fourth-number bump.
 - The demos, the README and the package diagram move to 0.1.22.0 and 43 laws (`list_laws.py --check-readme` ok).
   `make check-full` 127/127; `reference/test_published.py` passes on every package.
+- PR #42, CI green, merged as 29a8665 (2026-12-02), tag `v1.12.0`, GitHub release.
+
+## bend-ml-json, a JSON reader (2026-12-19; release v1.13.0)
+
+- **Why.** llama.bend's preparation (its L7) reads `config.json`, `tokenizer.json` and the safetensors header, and a
+  reader belongs in bend-ml, which llama.bend consumes: language limits are worked around by our own package. BendHub
+  has JSON readers by others; Renan chose ours (2026-12-19).
+- **What.** `json/main.bend`: `parse` from a String into a `Json` tree (numbers kept as text, the document's order and
+  repeated keys kept, `JErr{msg}` for a malformed document), `show` (canonical, escaped as Python's
+  `json.dumps(ensure_ascii=False)`), `get`, `at`, `nat`, `str`, and `f32`. One loop over a stack of open containers,
+  each step taking its next character already classified and a fuel count first: Bend 2 has no mutual recursion and a
+  `match` looks only at a parameter.
+- **f32.** Exact where one IEEE operation is (Clinger's fast path: m < 2^24, |e| <= 10 after trailing zeros cancel);
+  elsewhere `ok False`, because Bend's `Nat` stops at 2^48 - 1 at run time (`a Nat past the largest immediate`), so the
+  long exact way is not open. The configs' `rms_norm_eps` and `rope_theta` are on the path; `0.041666666666666664`
+  (initializer_range) is not.
+- **Checks.** Byte for byte with Python's `json` on the six SmolLM2 models' `config.json` and `tokenizer.json` (1.4 MB
+  canonical) and on the 135M's safetensors header; nine malformed documents give their error; `f32` against an exact
+  rational rounding on 2,038 numbers, `-0` the negative zero. `make check` 121/121 with the new five checks.
+- **Published** with Bend 2.0.40: `bend-ml-json@0.1.0.0` `0x389d6a9e5b70b55901d6e2c2a9a0f262` (3 files);
+  `reference/test_published.py` reads a document through it on the JS and C lanes. Left: the package diagram still
+  draws eight packages.
