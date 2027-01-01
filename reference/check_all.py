@@ -224,7 +224,7 @@ def main():
         run("Mat.softmax_ce over the array gives the list version's bits (tensor-array/tests/ce_array.bend)", [cea], lambda o, c: o.strip().strip('"') == "0 0 0 0 0 0")
         cap = os.path.join(d, "cap")
         run("compile tensor-array/tests/cap.bend", [BEND, "tensor-array/tests/cap.bend", "-o", cap])
-        run("cap_depth by doubling equals the n-step cap_pair (tensor-array/tests/cap.bend)", [cap], lambda o, c: o.strip() == "0")
+        run("cap_depth equals cap_pair, and Mat.of_list rejects depth-32 shapes without allocating (tensor-array/tests/cap.bend)", [cap], lambda o, c: o.strip() == "0")
         split = os.path.join(d, "split")
         run("compile tensor-array/tests/split.bend", [BEND, "tensor-array/tests/split.bend", "-o", split])
         run("split_depth picks 0 or par, and par 4 gives par 0's bits (tensor-array/tests/split.bend)", [split, "+RTS", "--threads", "16", "-RTS"],
