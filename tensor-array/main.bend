@@ -1,6 +1,6 @@
 # bend-ml-tensor-array: tensors over a flat Array<F32>, with the shape in the type.
 #
-#   import bend-ml-tensor-array@0.1.22.0/main.bend as TA
+#   import bend-ml-tensor-array@0.1.22.1/main.bend as TA
 #
 # Mat<r, c> stores r*c numbers in an Array<F32>, row by row (index i*c + j). The
 # dimensions are erased type parameters: the same guarantee as bend-ml-tensor
@@ -741,6 +741,11 @@ law cap_ok:
 def cap_ok(n):
   dbl_final(n, dbl_inv(n, Nat.is_le(n, 1n), n, 0n, 1n, {==}, {==}))
 
+# Supported Mat<r, c> shapes satisfy cap_depth(r*c) < 32 (at most 2^31 cells).
+# At depth 32 the U32 Array size is zero (U32.shln(1, 32) == 0), so the walks
+# cannot index the cells. Mat.of_list rejects such shapes with None; these
+# plain-Mat constructors return a Mat, so they document the bound instead.
+
 # r x c of zeros, with the exact capacity (smallest power of 2)
 
 def Mat.zeros(+r: Nat, +c: Nat) -> Mat<r, c>:
@@ -765,14 +770,23 @@ def len_is(xs: List<&2, F32>, n: Nat) -> Bool:
     case _ _:
       False{}
 
-def Mat.of_list2(-r: Nat, -c: Nat, +rr: Nat, +cc: Nat, ok: Bool, xs: List<&2, F32>) -> Maybe<&1, Mat<r, c>>:
+def Mat.of_list3(-r: Nat, -c: Nat, +n: Nat, ok: Bool, xs: List<&2, F32>) -> Maybe<&1, Mat<r, c>>:
   match ok:
     case True{}:
-      Some{Mat{fill_list(xs, 0, Array.new(F32, cap_depth(Nat.mul(rr, cc)), 0.0))}}
+      Some{Mat{fill_list(xs, 0, Array.new(F32, cap_depth(n), 0.0))}}
     case False{}:
       None{}
 
-# Mat<r, c> from r*c numbers in row order; None if the size does not match
+def Mat.of_list2(-r: Nat, -c: Nat, +rr: Nat, +cc: Nat, ok: Bool, xs: List<&2, F32>) -> Maybe<&1, Mat<r, c>>:
+  match ok:
+    case True{}:
+      +n = Nat.mul(rr, cc)
+      Mat.of_list3(r, c, n, Nat.is_lt(cap_depth(n), 32n), xs)
+    case False{}:
+      None{}
+
+# Mat<r, c> from r*c numbers in row order; None if the size does not match or
+# the shape needs cap_depth(r*c) >= 32 (U32 sizes wrap at depth 32).
 
 def Mat.of_list(+r: Nat, +c: Nat, +xs: List<&2, F32>) -> Maybe<&1, Mat<r, c>>:
   Mat.of_list2(r, c, r, c, len_is(xs, Nat.mul(r, c)), xs)
@@ -780,7 +794,8 @@ def Mat.of_list(+r: Nat, +c: Nat, +xs: List<&2, F32>) -> Maybe<&1, Mat<r, c>>:
 # reads the first n numbers, returning the matrix
 
 # Mat<r, c> without checking the list size (a short list leaves the rest at zero, a long one is cut
-# by the capacity): only for when the size is known by construction. Prefer Mat.of_list.
+# by the capacity): only for when the size is known by construction. Prefer Mat.of_list. Requires
+# cap_depth(r*c) < 32; larger shapes exceed the U32 indexing range.
 
 def Mat.from_list(+r: Nat, +c: Nat, xs: List<&2, F32>) -> Mat<r, c>:
   Mat{fill_list(xs, 0, Array.new(F32, cap_depth(Nat.mul(r, c)), 0.0))}

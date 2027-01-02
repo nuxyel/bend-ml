@@ -8,7 +8,7 @@ Tensors in Bend 2 over a flat `Array<F32>`, **with the shape in the type**: the 
 
 ```python
 import Base
-import bend-ml-tensor-array@0.1.22.0/main.bend as TA
+import bend-ml-tensor-array@0.1.22.1/main.bend as TA
 
 def prod(a: TA.Mat<100n, 784n>, w: TA.Mat<784n, 128n>) -> TA.MMul<100n, 784n, 128n>:
   TA.Mat.matmul(100n, 784n, 128n, 3n, a, w)   # 3n = 2^3 = 8 parallel blocks
@@ -24,7 +24,7 @@ def prod(a: TA.Mat<100n, 784n>, w: TA.Mat<784n, 128n>) -> TA.MMul<100n, 784n, 12
 
 | Operation | Type |
 |---|---|
-| `Mat.zeros`, `Mat.fill`, `Mat.of_list`, `Mat.from_list`, `Mat.to_list`, `Mat.clone` | `Mat<r,c>` (`of_list` only returns `Some` if the list has `r*c` numbers; `from_list` does not check; `to_list` of an empty matrix gives `Nil`) |
+| `Mat.zeros`, `Mat.fill`, `Mat.of_list`, `Mat.from_list`, `Mat.to_list`, `Mat.clone` | `Mat<r,c>` (`of_list` only returns `Some` if the list has `r*c` numbers and `cap_depth(r*c) < 32`; `from_list` does not check; `to_list` of an empty matrix gives `Nil`) |
 | `Mat.matmul` | `Mat<n,k> · Mat<k,m> = Mat<n,m>` |
 | `Mat.matmul_nt` | `Mat<n,k> · Mat<m,k>ᵀ = Mat<n,m>` (weights with one row per output) |
 | `Mat.matmul_tn` | `Mat<k,n>ᵀ · Mat<k,m> = Mat<n,m>` (weight gradient: `Xᵀ · dY`) |
@@ -140,13 +140,16 @@ With parallel blocks, the large MNIST product (100×784·784×128) gains ~2x on 
 
 ## What is NOT proved
 
-- The capacity arithmetic is proved (`cap_ok`: `2^cap_depth(n) >= n`), but that `Array.new(d)` really allocates `2^d` slots is a property of the runtime and stays trusted. The invariant "the `Array` capacity is `>= r*c`" is not carried in the type of `Mat`; the constructors (`zeros`, `fill`, `of_list`) establish it.
+- The capacity arithmetic is proved (`cap_ok`: `2^cap_depth(n) >= n`), but that `Array.new(d)` really allocates `2^d` slots is a property of the runtime and stays trusted. The invariant "the `Array` capacity is `>= r*c`" is not carried in the type of `Mat`; the constructors (`zeros`, `fill`, `of_list`) establish it. Supported shapes satisfy `cap_depth(r*c) < 32` (up to `2^31` cells): at depth 32 `U32.shln(1, 32) == 0`, so the pure `Array` walks cannot index distinct cells. `Mat.of_list` returns `None` for those shapes; `Mat.zeros`, `Mat.fill` and `Mat.from_list` return plain `Mat` and state the bound in their comments.
 - `softmax_ce` and `count_correct` expect `labels` with `n` entries (one per row); the type does not check it. Use `softmax_ce_checked` and `count_correct_checked`, which return `None` when `length(labels) != n`.
 - The list conversion's **count** is proved (`to_list_len`); that it gives back the same **numbers** is tested, not proved: `tensor-array/tests/roundtrip.bend` checks `Mat.of_list` then `Mat.to_list` on empty, row, column and rectangular matrices, with -0, infinities, NaN and a subnormal. The Array laws it needs (`size_set`, `get_after_set`, `get_other_set`) are now proved; the round trip on top of them is open ([#26](https://github.com/nuxyel/bend-ml/issues/26)). `leaf_len` and `band_len` count lists for the same reason.
 - `F32` numerics are validated by tests against PyTorch, not by proof.
 
 ## Versions
 
+- `0.1.22.1` (2027-01-01): `Mat.of_list` answers `None` for a shape of more than 2^31 cells, whose `U32` indexes would all
+  reach the same cell; the other constructors say so in their comments (#44 and #45, by @adeerkhan). Every other def
+  keeps its code and bits.
 - `0.1.22.0` (2026-11-25): the laws `get_go_returns_array` and `get_returns_array`, a read hands back the array it
   read (contributed by @adeerkhan, bend-ml #38 and #39), one of the pieces the round trip of #26 waits on. Only lines
   added: every other def keeps 0.1.21.0's code and bits.

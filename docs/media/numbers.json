@@ -33,7 +33,7 @@
   "source": "NOTES.md, experiment 10"
  },
  "project": {
-  "packages": 8,
+  "packages": 9,
   "laws": 43,
   "checks_quick": 108,
   "checks_full": 119,
