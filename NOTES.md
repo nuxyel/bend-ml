@@ -2227,3 +2227,15 @@ output equal to C's).
   `reference/test_published.py` reads a document through it on the JS and C lanes. Left: the package diagram still
   draws eight packages.
 - PR #43, CI green, merged as 6ffe209 (2026-12-19), tag `v1.13.0`, GitHub release.
+
+## Release v1.13.1: tensor-array 0.1.22.1, tensor-gpu 0.1.5.5 and tensor-fork 0.1.7.4 (2027-01-02)
+
+- Published with Bend 2.0.40, in this order: `bend-ml-tensor-array@0.1.22.1` `0x6ca0045bcca2a22873c613aa84e6eb23`
+  (`Mat.of_list` answers `None` when `cap_depth(r*c)` is 32 or more, where `U32` sizes wrap to 0 and every index
+  reaches the same cell; `zeros`, `fill` and `from_list` return a plain `Mat` and say the bound in their comments; #44
+  and #45 by adeerkhan), `bend-ml-tensor-gpu@0.1.5.5` `0x8c50b08cebc65f0fa509618ce8c5d887` and
+  `bend-ml-tensor-fork@0.1.7.4` `0xbc4a2fe62ebf6652172aad86d96efe6c` (their code on 0.1.22.1: only the version lines
+  change). The three take the same `Mat` again.
+- A fix without new API, so a fourth-number bump each and a patch of the project.
+- `make check-full` before the last two were on the hub: 131 of 132, the one left being `test_published.py`, which
+  imports them; run again after publishing, it passes on every package.
